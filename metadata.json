@@ -1,0 +1,6 @@
+{
+  "name": "Crumb & Ledger",
+  "description": "Track bakery income, ingredient and operating expenses, profit margins, and monthly budgets with persistent cloud storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

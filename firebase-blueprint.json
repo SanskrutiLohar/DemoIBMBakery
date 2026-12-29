@@ -1,0 +1,245 @@
+{
+  "entities": {
+    "BakeryProfile": {
+      "title": "BakeryProfile",
+      "description": "Stores bakery settings, currency preference, and monthly financial targets owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this bakery profile.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bakeryName": {
+          "type": "string",
+          "description": "Display name of the bakery business.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "currency": {
+          "type": "string",
+          "description": "ISO currency code for displaying monetary values.",
+          "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "INR"]
+        },
+        "monthlyTargetRevenue": {
+          "type": "number",
+          "description": "Target monthly income amount (>= 0)."
+        },
+        "monthlyExpenseBudget": {
+          "type": "number",
+          "description": "Target monthly total expense budget (>= 0)."
+        },
+        "sampleDataSeeded": {
+          "type": "boolean",
+          "description": "Whether initial sample bakery transactions have been loaded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "bakeryName",
+        "currency",
+        "monthlyTargetRevenue",
+        "monthlyExpenseBudget",
+        "sampleDataSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BakeryTransaction": {
+      "title": "BakeryTransaction",
+      "description": "Represents a single income or expense ledger entry for the bakery.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this transaction.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "description": "Ledger entry direction: income or expense.",
+          "enum": ["income", "expense"]
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount (> 0, <= 10000000)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Bakery revenue stream or expense category.",
+          "enum": [
+            "Counter Sales",
+            "Custom Cakes",
+            "Wholesale",
+            "Catering",
+            "Coffee & Drinks",
+            "Pastry Boxes",
+            "Other Income",
+            "Ingredients",
+            "Dairy & Eggs",
+            "Packaging",
+            "Staff Wages",
+            "Rent & Lease",
+            "Utilities",
+            "Equipment",
+            "Marketing",
+            "Delivery",
+            "Other Expense"
+          ],
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "description": {
+          "type": "string",
+          "description": "Short summary of the sale or purchase.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "vendorOrCustomer": {
+          "type": "string",
+          "description": "Supplier name, wholesale client, or counter label.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Method used to settle the transaction.",
+          "enum": ["Cash", "Card", "Bank Transfer", "Check", "Digital Wallet"]
+        },
+        "transactionDate": {
+          "type": "string",
+          "format": "date",
+          "description": "ISO date YYYY-MM-DD when the transaction occurred.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "referenceNo": {
+          "type": "string",
+          "description": "Optional receipt or invoice reference code.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional memo or batch details.",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "amount",
+        "category",
+        "description",
+        "vendorOrCustomer",
+        "paymentMethod",
+        "transactionDate",
+        "referenceNo",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BakeryBudget": {
+      "title": "BakeryBudget",
+      "description": "Per-category monthly spending limit configured by the bakery owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this budget cap.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "description": "Expense category governed by this budget cap.",
+          "enum": [
+            "Ingredients",
+            "Dairy & Eggs",
+            "Packaging",
+            "Staff Wages",
+            "Rent & Lease",
+            "Utilities",
+            "Equipment",
+            "Marketing",
+            "Delivery",
+            "Other Expense"
+          ],
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "monthlyLimit": {
+          "type": "number",
+          "description": "Positive monthly spending ceiling (> 0, <= 10000000)."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Month identifier YYYY-MM.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "monthlyLimit",
+        "monthKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/bakeryProfiles/{ownerId}": {
+      "schema": { "$ref": "#/entities/BakeryProfile" },
+      "description": "Stores each bakery owner's profile settings, currency, and monthly revenue/expense targets."
+    },
+    "/bakeryTransactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/BakeryTransaction" },
+      "description": "Stores all income and expense ledger entries scoped to ownerId."
+    },
+    "/bakeryBudgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/BakeryBudget" },
+      "description": "Stores per-category monthly expense budgets scoped to ownerId."
+    }
+  }
+}

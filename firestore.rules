@@ -1,0 +1,341 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Helper Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && ownerId == request.auth.uid;
+    }
+
+    function isValidCurrency(code) {
+      return code is string && code in ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'INR'];
+    }
+
+    function isValidIncomeCategory(cat) {
+      return cat is string && cat in [
+        'Counter Sales',
+        'Custom Cakes',
+        'Wholesale',
+        'Catering',
+        'Coffee & Drinks',
+        'Pastry Boxes',
+        'Other Income'
+      ];
+    }
+
+    function isValidExpenseCategory(cat) {
+      return cat is string && cat in [
+        'Ingredients',
+        'Dairy & Eggs',
+        'Packaging',
+        'Staff Wages',
+        'Rent & Lease',
+        'Utilities',
+        'Equipment',
+        'Marketing',
+        'Delivery',
+        'Other Expense'
+      ];
+    }
+
+    function isValidPaymentMethod(method) {
+      return method is string && method in [
+        'Cash',
+        'Card',
+        'Bank Transfer',
+        'Check',
+        'Digital Wallet'
+      ];
+    }
+
+    function hasBakeryProfile(uid) {
+      return existsAfter(/databases/$(database)/documents/bakeryProfiles/$(uid));
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (called on create & update)
+    // ---------------------------------------------------------
+    function isValidBakeryProfile(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'bakeryName',
+          'currency',
+          'monthlyTargetRevenue',
+          'monthlyExpenseBudget',
+          'sampleDataSeeded',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'bakeryName',
+          'currency',
+          'monthlyTargetRevenue',
+          'monthlyExpenseBudget',
+          'sampleDataSeeded',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.bakeryName is string
+        && data.bakeryName.size() >= 1
+        && data.bakeryName.size() <= 80
+        && isValidCurrency(data.currency)
+        && data.monthlyTargetRevenue is number
+        && data.monthlyTargetRevenue >= 0
+        && data.monthlyTargetRevenue <= 100000000
+        && data.monthlyExpenseBudget is number
+        && data.monthlyExpenseBudget >= 0
+        && data.monthlyExpenseBudget <= 100000000
+        && data.sampleDataSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBakeryTransaction(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'type',
+          'amount',
+          'category',
+          'description',
+          'vendorOrCustomer',
+          'paymentMethod',
+          'transactionDate',
+          'referenceNo',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'type',
+          'amount',
+          'category',
+          'description',
+          'vendorOrCustomer',
+          'paymentMethod',
+          'transactionDate',
+          'referenceNo',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.type is string
+        && data.type in ['income', 'expense']
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 10000000
+        && (
+          (data.type == 'income' && isValidIncomeCategory(data.category))
+          || (data.type == 'expense' && isValidExpenseCategory(data.category))
+        )
+        && data.description is string
+        && data.description.size() >= 1
+        && data.description.size() <= 120
+        && data.vendorOrCustomer is string
+        && data.vendorOrCustomer.size() <= 80
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.transactionDate is string
+        && data.transactionDate.size() == 10
+        && data.transactionDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.referenceNo is string
+        && data.referenceNo.size() <= 32
+        && data.notes is string
+        && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBakeryBudget(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'category',
+          'monthlyLimit',
+          'monthKey',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'category',
+          'monthlyLimit',
+          'monthKey',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidExpenseCategory(data.category)
+        && data.monthlyLimit is number
+        && data.monthlyLimit > 0
+        && data.monthlyLimit <= 10000000
+        && data.monthKey is string
+        && data.monthKey.size() == 7
+        && data.monthKey.matches('^\\d{4}-\\d{2}$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection: bakeryProfiles/{ownerId}
+    // ---------------------------------------------------------
+    match /bakeryProfiles/{ownerId} {
+      allow get: if isSignedIn() && isValidId(ownerId) && isOwner(ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(ownerId)
+        && isOwner(ownerId)
+        && isValidBakeryProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(ownerId)
+        && isOwner(ownerId)
+        && isValidBakeryProfile(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update bakery settings & monthly targets
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'bakeryName',
+            'currency',
+            'monthlyTargetRevenue',
+            'monthlyExpenseBudget',
+            'updatedAt'
+          ])
+          || (
+            // Action: Mark sample data seeded (one-way false -> true)
+            existing().sampleDataSeeded == false
+            && incoming().sampleDataSeeded == true
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sampleDataSeeded',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Collection: bakeryTransactions/{transactionId}
+    // ---------------------------------------------------------
+    match /bakeryTransactions/{transactionId} {
+      allow get: if isSignedIn()
+        && isValidId(transactionId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(transactionId)
+        && isValidBakeryTransaction(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasBakeryProfile(request.auth.uid);
+
+      allow update: if isVerified()
+        && isValidId(transactionId)
+        && isValidBakeryTransaction(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit transaction details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'type',
+            'amount',
+            'category',
+            'description',
+            'vendorOrCustomer',
+            'paymentMethod',
+            'transactionDate',
+            'referenceNo',
+            'notes',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified()
+        && isValidId(transactionId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Collection: bakeryBudgets/{budgetId}
+    // ---------------------------------------------------------
+    match /bakeryBudgets/{budgetId} {
+      allow get: if isSignedIn()
+        && isValidId(budgetId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(budgetId)
+        && isValidBakeryBudget(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasBakeryProfile(request.auth.uid);
+
+      allow update: if isVerified()
+        && isValidId(budgetId)
+        && isValidBakeryBudget(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().category == existing().category
+        && incoming().monthKey == existing().monthKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Adjust monthly category spending limit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'monthlyLimit',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified()
+        && isValidId(budgetId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}
